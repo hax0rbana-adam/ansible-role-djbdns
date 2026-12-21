@@ -21,7 +21,9 @@
     content: "{{ djbdns_transfers }}"
     dest: "{{ djbdns_axfr_conf_dir }}/tcp"
     mode: "644"
-  notify: Compile zone transfer rules into a hashed database
+  notify:
+    - Combine zone transfers and zone files
+    - Compile zone file into a hashed database
 
 - name: Checking to see when the last xfer database was hashed
   ansible.builtin.stat:
@@ -46,34 +48,19 @@
     content: "{{ djbdns_data }}"
     dest: "{{ djbdns_tinydns_conf_dir }}/root/zone-primary"
     mode: "644"
-  notify: Compile zone file into a hashed database
+  notify:
+    - Combine zone transfers and zone files
+    - Compile zone file into a hashed database
   when: djbdns_data | length > 0
 
 - name: Doing zone transfers
   ansible.builtin.command:
     chdir: "{{ djbdns_tinydns_conf_dir }}/root"
     cmd: tcpclient {{ item.host }} {{ item.port | default('53') }} axfr-get {{ item.zone }} zone-{{ item.filename }} zone-{{ item.filename }}.tmp
-  notify: Compile zone file into a hashed database
+  notify:
+    - Combine zone transfers and zone files
+    - Compile zone file into a hashed database
   loop: "{{ djbdns_zone_xfers }}"
 
-- name: Combining zone transfers (if any) with zone file (if any)
-  ansible.builtin.shell:
-    chdir: "{{ djbdns_tinydns_conf_dir }}/root"
-    cmd: sort -u zone-* > data
-  when: djbdns_data | length > 0 or djbdns_zone_xfers | length > 0
-
-- name: Checking to see when the last xfer database was hashed
-  ansible.builtin.stat:
-    path: "{{ djbdns_tinydns_conf_dir }}/root/data.cdb"
-  register: data_db
-
-- name: Checking to see when the last xfer config was modified
-  ansible.builtin.stat:
-    path: "{{ djbdns_tinydns_conf_dir }}/root/data"
-  register: data_conf
-
-# The above two variables are used in the handler, which will recompile the zone
-# file if needed.
-
 - name: Flush handlers
-  meta: flush_handlers
+  ansible.builtin.meta: flush_handlers
