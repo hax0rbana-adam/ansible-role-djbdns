@@ -1,7 +1,7 @@
 - name: Combine zone transfers and zone files
   ansible.builtin.shell:
     cmd: sort -u zone-* > data
-    chdir: "{{ djbdns_axfr_conf_dir }}/root"
+    chdir: "{{ djbdns_tinydns_conf_dir }}/root"
   register: xfer_rebuild
   changed_when: '"is up to date." not in xfer_rebuild.stdout'
 
